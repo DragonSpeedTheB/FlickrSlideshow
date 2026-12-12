@@ -29,6 +29,6 @@ internal static class PhotoCache
     private static string GetPath(string key)
     {
         foreach (char invalid in Path.GetInvalidFileNameChars()) key = key.Replace(invalid, '_');
-        return Path.Combine(CacheDirectory, key + ".json");
+        return Path.Combine(CacheDirectory, key + ".v2.json");
     }
 }

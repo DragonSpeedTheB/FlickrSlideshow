@@ -12,7 +12,7 @@ namespace FlickrSlideshow.Core
     {
         private readonly string _apiKey;
         private readonly string _userId;
-        private readonly HttpClient _http = new();
+        private readonly HttpClient _http = HttpTraceHandler.CreateHttpClient();
 
         private const string EdgeUserAgent =
             "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/136.0.0.0 Safari/537.36 Edg/136.0.0.0";
@@ -190,13 +190,7 @@ namespace FlickrSlideshow.Core
                     var server = p.GetProperty("server").GetString();
                     var secret = p.GetProperty("secret").GetString();
 
-                    // Prefer the largest available URL from extras
-                    string? imageUrl =
-                        TryGet(p, "url_o") ??
-                        TryGet(p, "url_k") ??
-                        TryGet(p, "url_h") ??
-                        TryGet(p, "url_b") ??
-                        TryGet(p, "url_l");
+                    string? imageUrl = PickImageUrl(p);
 
                     // If extras didn't include any or you want to ensure the absolute largest,
                     // call the sizes API for this photo (more network work).
@@ -231,7 +225,7 @@ namespace FlickrSlideshow.Core
             {
                 ["method"] = "flickr.interestingness.getList",
                 ["per_page"] = perPage.ToString(),
-                ["extras"] = "url_h,url_l,url_o",
+                ["extras"] = "url_b,url_l,url_h,url_o",
                 ["date"] = date.ToString("yyyy-MM-dd")
             };
 
@@ -266,10 +260,7 @@ namespace FlickrSlideshow.Core
 
                 foreach (var p in photosNode.GetProperty("photo").EnumerateArray())
                 {
-                    string? imageUrl =
-                        TryGet(p, "url_o") ??
-                        TryGet(p, "url_h") ??
-                        TryGet(p, "url_l");
+                    string? imageUrl = PickImageUrl(p);
 
                     var title = TryGet(p, "title") ?? "";
 
@@ -284,6 +275,14 @@ namespace FlickrSlideshow.Core
             return photos;
         }
 
+
+        // Prefer _b (1024px, served from CDN edge cache); _o/_k/_h hit the origin and trigger 429s.
+        private static string? PickImageUrl(JsonElement p) =>
+            TryGet(p, "url_b") ??
+            TryGet(p, "url_l") ??
+            TryGet(p, "url_h") ??
+            TryGet(p, "url_k") ??
+            TryGet(p, "url_o");
 
         private static string? TryGet(JsonElement element, string name)
         {
@@ -363,12 +362,8 @@ namespace FlickrSlideshow.Core
 
                         if (!string.IsNullOrEmpty(id) && !string.IsNullOrEmpty(server) && !string.IsNullOrEmpty(secret))
                         {
-                            string? imageUrl =
-                                TryGet(p, "url_o") ??
-                                TryGet(p, "url_k") ??
-                                TryGet(p, "url_h") ??
-                                TryGet(p, "url_b") ??
-                                TryGet(p, "url_l") ??
+                            string imageUrl =
+                                PickImageUrl(p) ??
                                 $"https://live.staticflickr.com/{server}/{id}_{secret}_b.jpg";
 
                             photos.Add(new FlickrPhoto(imageUrl, title));

@@ -11,7 +11,7 @@ internal sealed class XboxStyleSlideshow
     private readonly Func<BitmapImage, string, string?, Task> _onShow;
     private readonly Action<string?> _onNotice;
     private readonly Action<string> _onError;
-    private readonly HttpClient _http = new() { Timeout = TimeSpan.FromSeconds(60) };
+    private readonly HttpClient _http = FlickrSlideshow.Core.HttpTraceHandler.CreateHttpClient(TimeSpan.FromSeconds(60));
     private List<FlickrPhoto> _photos = new();
     private CancellationTokenSource? _cts;
     private int _index;
